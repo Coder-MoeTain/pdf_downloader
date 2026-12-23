@@ -51,12 +51,25 @@ def test_parse_json_response_bot_challenge():
 def test_csp_allows_same_origin_pdf_iframes():
     from app.security.headers import security_headers
 
-    headers = security_headers(production=True, https=True)
+    headers = security_headers(production=True, https=True, frame_origins=[])
     csp = headers["Content-Security-Policy"]
     assert "frame-src 'self'" in csp
     assert "frame-ancestors 'self'" in csp
     assert "frame-ancestors 'none'" not in csp
     assert headers["X-Frame-Options"] == "SAMEORIGIN"
+
+
+def test_csp_allows_elibrary_to_embed_cyber_scholar():
+    from app.security.headers import security_headers
+
+    headers = security_headers(
+        production=True,
+        https=True,
+        frame_origins=["https://elib.msa.gov.mm", "http://127.0.0.1:3000"],
+    )
+    csp = headers["Content-Security-Policy"]
+    assert "frame-ancestors 'self' https://elib.msa.gov.mm http://127.0.0.1:3000" in csp
+    assert "X-Frame-Options" not in headers
     script_src = csp.split("script-src", 1)[1].split(";", 1)[0]
     assert "unsafe-inline" not in script_src
 
@@ -69,7 +82,8 @@ def test_library_preview_csp_and_theme_script(auth_client):
     csp = page.headers["content-security-policy"]
     assert "frame-src 'self'" in csp
     assert "frame-ancestors 'self'" in csp
-    assert page.headers["x-frame-options"] == "SAMEORIGIN"
+    assert "https://elib.msa.gov.mm" in csp
+    assert "x-frame-options" not in page.headers
 
 
 def test_static_javascript_is_executable_mime(auth_client):

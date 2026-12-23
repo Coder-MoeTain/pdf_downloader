@@ -27,6 +27,7 @@ PUBLIC_PATHS = {
     "/setup",
     "/auth/google",
     "/auth/google/callback",
+    "/auth/elibrary-sso",
     "/health/live",
     "/health/ready",
 }

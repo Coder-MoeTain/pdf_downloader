@@ -20,6 +20,9 @@ CSRF_HEADER = "x-csrf-token"
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS", "TRACE"}
 _EXEMPT_PATHS = {
     "/auth/google/callback",
+    # Cross-origin e-library handoff cannot read the Cyber Scholar CSRF cookie.
+    # The POST is accepted only with a signed one-time ticket and an allowed Origin.
+    "/auth/elibrary-sso",
 }
 
 

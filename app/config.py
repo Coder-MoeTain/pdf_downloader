@@ -56,6 +56,9 @@ class EnvSettings(BaseSettings):
     google_client_id: str = ""
     google_client_secret: str = ""
     google_admin_emails: str = ""
+    elibrary_sso_secret: str = ""
+    elibrary_sso_max_age: int = 60
+    elibrary_frame_origins: str = ""
     session_secret: str = ""
     allowed_hosts: str = ""
     trusted_proxy_ips: str = "127.0.0.1"

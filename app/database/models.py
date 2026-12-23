@@ -263,6 +263,15 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
 
 
+class ElibrarySsoTicket(Base):
+    """One-time e-library member tickets. A jti can open Cyber Scholar only once."""
+
+    __tablename__ = "elibrary_sso_tickets"
+
+    jti: Mapped[str] = mapped_column(String(64), primary_key=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, index=True)
+
+
 class UsageEvent(Base):
     __tablename__ = "usage_events"
     __table_args__ = (Index("ix_usage_events_created", "created_at"),)

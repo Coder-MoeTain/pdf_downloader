@@ -175,6 +175,74 @@ def login_submit(
     return RedirectResponse(nxt, status_code=303)
 
 
+def _sso_redirect(target: str) -> RedirectResponse:
+    response = RedirectResponse(target, status_code=302)
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response
+
+
+@router.get("/auth/elibrary-sso")
+def auth_elibrary_sso_get(request: Request):
+    """Tickets are posted in the request body so they are not written into access logs."""
+    set_flash(request, "Open Cyber Scholar from the e-library.", "warning")
+    return _sso_redirect("/login")
+
+
+@router.post("/auth/elibrary-sso")
+def auth_elibrary_sso(request: Request, ticket: str = Form("")):
+    from app.elibrary_sso import (
+        ElibrarySsoError,
+        consume_elibrary_ticket,
+        origin_is_elibrary,
+        sso_attempt_allowed,
+        upsert_elibrary_reader,
+        verify_elibrary_ticket,
+    )
+    from app.security.audit import record_audit
+
+    client_ip = request.client.host if request.client else ""
+    if not sso_attempt_allowed(client_ip):
+        set_flash(request, "Too many library sign-in attempts. Wait a moment and try again.", "warning")
+        return _sso_redirect("/login")
+    if not origin_is_elibrary(request.headers.get("origin", "")):
+        set_flash(request, "Open Cyber Scholar from the e-library.", "warning")
+        return _sso_redirect("/login")
+
+    if setup_required():
+        set_flash(request, "Create the first administrator at /setup before using library sign-in.", "warning")
+        return _sso_redirect("/setup")
+    try:
+        claims = verify_elibrary_ticket(ticket)
+
+        def _persist():
+            with session_scope() as session:
+                consume_elibrary_ticket(session, claims)
+                row = upsert_elibrary_reader(session, email=claims["email"], name=claims["name"])
+                return user_to_session(row)
+
+        payload = retry_on_sqlite_lock(_persist)
+        rotate_session(request, payload)
+        touch_presence(payload, path="/")
+        record_usage(request, "login", f"Signed in from e-library as {claims['email']}")
+        record_audit(
+            "login_success",
+            request=request,
+            actor_user_id=payload.get("id"),
+            result="success",
+            metadata={"provider": "elibrary"},
+        )
+    except ElibrarySsoError as exc:
+        set_flash(request, str(exc), "danger")
+        return _sso_redirect("/login")
+    except OperationalError:
+        set_flash(request, "The library database was busy. Open Cyber Scholar again from e-library.", "warning")
+        return _sso_redirect("/login")
+    set_flash(request, f"Signed in as {claims['email']}.", "success")
+    return _sso_redirect("/")
+
+
 @router.get("/auth/google")
 async def auth_google(request: Request, next: str = "/"):
     if setup_required():
